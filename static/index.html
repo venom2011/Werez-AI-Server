@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Werez AI</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0b1220;color:#e8eefc}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 15% 0%,#19345b 0,transparent 38%),#0b1220}
+    main{max-width:900px;margin:auto;padding:28px 16px;display:flex;flex-direction:column;min-height:100vh}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}
+    h1{font-size:24px;margin:0;letter-spacing:.3px}.sub{color:#91a5c7;font-size:13px;margin-top:5px}
+    .status{font-size:12px;color:#a8b8d5;border:1px solid #344765;border-radius:20px;padding:7px 10px}
+    #messages{flex:1;display:flex;flex-direction:column;gap:12px;padding:8px 0 20px}
+    .msg{max-width:85%;padding:13px 15px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+    .user{align-self:flex-end;background:#2459a6}.assistant{align-self:flex-start;background:#17243a;border:1px solid #293d5c}
+    .panel{background:#111d30;border:1px solid #2a3c59;border-radius:18px;padding:14px}
+    input,textarea,button{font:inherit}input{width:100%;padding:12px;background:#0b1526;border:1px solid #334969;border-radius:10px;color:#fff}
+    textarea{width:100%;resize:vertical;min-height:70px;padding:13px;background:#0b1526;border:1px solid #334969;border-radius:12px;color:#fff}
+    button{border:0;border-radius:11px;padding:12px 18px;background:#3478dc;color:white;font-weight:650;cursor:pointer}
+    button:disabled{opacity:.55;cursor:wait}.row{display:flex;gap:10px;margin-top:10px}.row button{white-space:nowrap}
+    label{display:block;color:#a9bad5;font-size:12px;margin:0 0 7px}.keybox{margin-bottom:14px}
+    .hint{font-size:12px;color:#91a5c7;margin-top:8px}
+    @media(max-width:560px){main{padding:18px 12px}.msg{max-width:95%}.row{flex-direction:column}.row button{width:100%}}
+  </style>
+</head>
+<body>
+<main>
+  <header><div><h1>Werez AI</h1><div class="sub">Экспериментальный сервер нейросети</div></div><div id="status" class="status">Проверка сервера…</div></header>
+  <section class="panel keybox">
+    <label for="key">Ключ доступа к API</label>
+    <input id="key" type="password" autocomplete="off" placeholder="Введите WEREZ_API_KEY">
+    <div class="hint">Ключ хранится только в памяти этой вкладки и не записывается на сервер.</div>
+  </section>
+  <section id="messages" aria-live="polite">
+    <div class="msg assistant">Привет! Это тестовый интерфейс Werez AI. После настройки модели можно отправить сообщение.</div>
+  </section>
+  <form id="chat" class="panel">
+    <label for="prompt">Сообщение</label>
+    <textarea id="prompt" placeholder="Напиши сообщение…" required></textarea>
+    <div class="row"><button id="send" type="submit">Отправить</button><button id="clear" type="button" style="background:#263750">Очистить чат</button></div>
+  </form>
+</main>
+<script>
+  const statusEl=document.querySelector('#status'), messages=document.querySelector('#messages');
+  const keyEl=document.querySelector('#key'), promptEl=document.querySelector('#prompt'), sendBtn=document.querySelector('#send');
+  const history=[{role:'system',content:'Ты — Werez AI, полезный русскоязычный ИИ-ассистент.'}];
+  function add(role,text){const el=document.createElement('div');el.className='msg '+role;el.textContent=text;messages.appendChild(el);el.scrollIntoView({behavior:'smooth',block:'end'});return el;}
+  async function check(){try{const r=await fetch('/health');const d=await r.json();statusEl.textContent=d.model_server==='ready'?'Модель подключена':'API запущен · модель не готова';}catch{statusEl.textContent='Сервер недоступен';}}
+  document.querySelector('#chat').addEventListener('submit',async e=>{
+    e.preventDefault();const prompt=promptEl.value.trim();if(!prompt)return;
+    if(!keyEl.value){add('assistant','Сначала введи API-ключ.');return;}
+    promptEl.value='';history.push({role:'user',content:prompt});add('user',prompt);sendBtn.disabled=true;
+    const pending=add('assistant','Думаю…');
+    try{
+      const response=await fetch('/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+keyEl.value},body:JSON.stringify({model:'qwen',messages:history,temperature:0.7,stream:false})});
+      const data=await response.json();if(!response.ok)throw new Error(data.detail||'HTTP '+response.status);
+      const answer=data.choices?.[0]?.message?.content||'Модель вернула пустой ответ.';pending.textContent=answer;history.push({role:'assistant',content:answer});
+    }catch(err){pending.textContent='Ошибка: '+err.message;history.pop();}
+    finally{sendBtn.disabled=false;promptEl.focus();}
+  });
+  document.querySelector('#clear').addEventListener('click',()=>{history.splice(1);messages.replaceChildren();add('assistant','Чат очищен.');});
+  check();setInterval(check,15000);
+</script>
+</body>
+</html>
