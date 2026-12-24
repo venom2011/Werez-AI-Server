@@ -14,7 +14,7 @@ Android-приложение впоследствии сможет обраща�
 ## Быстрый старт
 
 1. Скопируйте `.env.example` в `.env`.
-2. Укажите точный Hugging Face repo ID и имя GGUF-файла в `.env`.
+2. В `.env` уже указана проверенная карточка Qwen 2.5 7B Instruct Abliterated v2 GGUF (Q4_K_M); при необходимости проверьте repo ID и имя файла.
 3. Установите `WEREZ_API_KEY` — длинный случайный секрет.
 4. Скачайте модель: `docker compose run --rm model-downloader`.
 5. Запустите: `docker compose up -d --build`.
