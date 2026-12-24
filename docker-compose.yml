@@ -1,0 +1,62 @@
+services:
+  model-downloader:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    command: ["python", "scripts/download_model.py"]
+    env_file: .env
+    volumes:
+      - model-data:/models
+    profiles: ["tools"]
+
+  llama:
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda
+    command:
+      - --model
+      - /models/model.gguf
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8081"
+      - --ctx-size
+      - "${LLAMA_CTX_SIZE:-8192}"
+      - --n-gpu-layers
+      - "${LLAMA_GPU_LAYERS:-99}"
+      - --threads
+      - "${LLAMA_THREADS:-8}"
+    volumes:
+      - model-data:/models:ro
+    expose:
+      - "8081"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "bash", "-lc", "curl -fsS http://localhost:8081/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 15
+      start_period: 60s
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    env_file: .env
+    environment:
+      LLAMA_BASE_URL: http://llama:8081
+      MODEL_PATH: ${MODEL_PATH:-/models/model.gguf}
+    ports:
+      - "8000:8000"
+    depends_on:
+      llama:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  model-data:
