@@ -59,6 +59,8 @@ async def chat_completions(request: Request) -> Any:
         raise HTTPException(status_code=400, detail="Request body must be valid JSON") from exc
     if not isinstance(payload, dict) or not isinstance(payload.get("messages"), list):
         raise HTTPException(status_code=400, detail="Expected a chat-completions object with messages[]")
+    if payload.get("stream") is True:
+        raise HTTPException(status_code=400, detail="Streaming is not supported in this initial server version; set stream=false")
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(300.0, connect=10.0)) as client:
             upstream = await client.post(f"{LLAMA_BASE_URL}/v1/chat/completions", json=payload)
